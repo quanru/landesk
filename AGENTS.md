@@ -2,6 +2,8 @@
 
 本仓库主线为基于官方 RustDesk 的 LanDesk；旧实现保留在 `legacy`。同步上游前必须读取 [docs/upstream-sync.md](docs/upstream-sync.md)，固定基线见 `tools/migration/native-baseline.json`。不得以整树覆盖或 ours 合并策略跳过未来上游改动；主线切换不等于发布授权。
 
+LanDesk iOS 正式版送审前，在 App Store Connect 为目标版本设置 `AFTER_APPROVAL` 并回读确认。用 `asc versions update --version-id <VERSION_ID> --release-type AFTER_APPROVAL` 写入，再用 `asc versions list --app 6827841144 --version <VERSION> --platform IOS --output json` 核对版本 ID 和 `releaseType`。正式审核通过后由苹果自动上架。
+
 # RustDesk Guide
 
 ## Project Layout
