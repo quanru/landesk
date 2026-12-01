@@ -1881,6 +1881,10 @@ pub fn main_device_name(name: String) {
     *crate::common::DEVICE_NAME.lock().unwrap() = name;
 }
 
+pub fn main_change_peer_ip(id: String, address: String) -> String {
+    crate::landesk::change_peer_ip(&id, &address).err().unwrap_or_default().to_owned()
+}
+
 pub fn main_remove_peer(id: String) {
     PeerConfig::remove(&id);
 }
