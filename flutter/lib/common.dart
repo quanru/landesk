@@ -2128,7 +2128,6 @@ bool handleUriLink({List<String>? cmdArgs, Uri? uri, String? uriString}) {
   String? id;
   String? password;
   String? switchUuid;
-  bool? forceRelay;
   var loginMethod = '';
   for (int i = 0; i < args.length; i++) {
     switch (args[i]) {
@@ -2181,8 +2180,7 @@ bool handleUriLink({List<String>? cmdArgs, Uri? uri, String? uriString}) {
         i++;
         break;
       case '--relay':
-        forceRelay = true;
-        break;
+        return false;
       default:
         break;
     }
@@ -2197,43 +2195,42 @@ bool handleUriLink({List<String>? cmdArgs, Uri? uri, String? uriString}) {
           rustDeskWinManager.newRemoteDesktop(id!,
               loginMethod: loginMethod,
               password: password,
-              switchUuid: switchUuid,
-              forceRelay: forceRelay);
+              switchUuid: switchUuid);
         });
         break;
       case UriLinkType.fileTransfer:
         Future.delayed(Duration.zero, () {
           rustDeskWinManager.newFileTransfer(id!,
               loginMethod: loginMethod,
-              password: password, forceRelay: forceRelay);
+              password: password);
         });
         break;
       case UriLinkType.viewCamera:
         Future.delayed(Duration.zero, () {
           rustDeskWinManager.newViewCamera(id!,
               loginMethod: loginMethod,
-              password: password, forceRelay: forceRelay);
+              password: password);
         });
         break;
       case UriLinkType.portForward:
         Future.delayed(Duration.zero, () {
           rustDeskWinManager.newPortForward(id!, false,
               loginMethod: loginMethod,
-              password: password, forceRelay: forceRelay);
+              password: password);
         });
         break;
       case UriLinkType.rdp:
         Future.delayed(Duration.zero, () {
           rustDeskWinManager.newPortForward(id!, true,
               loginMethod: loginMethod,
-              password: password, forceRelay: forceRelay);
+              password: password);
         });
         break;
       case UriLinkType.terminal:
         Future.delayed(Duration.zero, () {
           rustDeskWinManager.newTerminal(id!,
               loginMethod: loginMethod,
-              password: password, forceRelay: forceRelay);
+              password: password);
         });
         break;
     }
@@ -2265,26 +2262,6 @@ List<String>? urlLinkToCmdArgs(Uri uri) {
     command = '--connect';
     id = uri.path.substring("/new/".length);
   } else if (uri.authority == "config") {
-    if (isAndroid || isIOS) {
-      final allowDeepLinkServerSettings =
-          bind.mainGetBuildinOption(key: kOptionAllowDeepLinkServerSettings) ==
-              'Y';
-      if (!allowDeepLinkServerSettings) {
-        debugPrint(
-            "Ignore rustdesk://config because $kOptionAllowDeepLinkServerSettings is not enabled.");
-        // Keep the user-facing error generic; detailed rejection reason is in debug logs.
-        // Delay toast to avoid missing overlay during cold-start deeplink handling.
-        Timer(Duration(seconds: 1), () {
-          showToast(translate('Failed'));
-        });
-        return null;
-      }
-      final config = uri.path.substring("/".length);
-      // add a timer to make showToast work
-      Timer(Duration(seconds: 1), () {
-        importConfig(null, null, config);
-      });
-    }
     return null;
   } else if (uri.authority == "password") {
     if (isAndroid || isIOS) {
@@ -2314,17 +2291,9 @@ List<String>? urlLinkToCmdArgs(Uri uri) {
     if (uri.path.length > 1) {
       id = uri.path.substring(1);
     }
-  } else if (uri.authority.length > 2 &&
-      (uri.path.length <= 1 ||
-          (uri.path == '/r' || uri.path.startsWith('/r@')))) {
-    // rustdesk://<connect-id>
-    // rustdesk://<connect-id>/r
-    // rustdesk://<connect-id>/r@<server>
+  } else if (uri.authority.length > 2 && uri.path.length <= 1) {
     command = '--connect';
     id = uri.authority;
-    if (uri.path.length > 1) {
-      id = id + uri.path;
-    }
   }
 
   var queryParameters =
@@ -2334,15 +2303,13 @@ List<String>? urlLinkToCmdArgs(Uri uri) {
     queryParameters.remove('password');
   }
 
-  var key = queryParameters["key"];
-  if (id != null) {
-    if (key != null) {
-      id = "$id?key=$key";
-    }
+  if (queryParameters.containsKey('relay') ||
+      queryParameters.containsKey('key') ||
+      (id != null && (id.contains('@') || id.contains('/') || id.contains(r'\')))) {
+    return null;
   }
 
   if (isMobile && id != null) {
-    final forceRelay = queryParameters["relay"] != null;
     final password = queryParameters["password"];
     final loginMethod = requestApproval ? 'request-approval' : '';
 
@@ -2350,24 +2317,24 @@ List<String>? urlLinkToCmdArgs(Uri uri) {
     if (command == '--file-transfer') {
       connect(Get.context!, id,
           loginMethod: loginMethod,
-          isFileTransfer: true, forceRelay: forceRelay, password: password);
+          isFileTransfer: true, password: password);
     } else if (command == '--view-camera') {
       connect(Get.context!, id,
           loginMethod: loginMethod,
-          isViewCamera: true, forceRelay: forceRelay, password: password);
+          isViewCamera: true, password: password);
     } else if (command == '--terminal') {
       connect(Get.context!, id,
           loginMethod: loginMethod,
-          isTerminal: true, forceRelay: forceRelay, password: password);
+          isTerminal: true, password: password);
     } else if (command == '--terminal-admin') {
       setEnvTerminalAdmin();
       connect(Get.context!, id,
           loginMethod: loginMethod,
-          isTerminal: true, forceRelay: forceRelay, password: password);
+          isTerminal: true, password: password);
     } else {
       // Default to remote desktop for '--connect', '--play', or direct connection
       connect(Get.context!, id,
-          loginMethod: loginMethod, forceRelay: forceRelay, password: password);
+          loginMethod: loginMethod, password: password);
     }
     return null;
   }
@@ -2382,7 +2349,6 @@ List<String>? urlLinkToCmdArgs(Uri uri) {
     if (requestApproval) args.add('--request-approval');
     String? switch_uuid = param["switch_uuid"];
     if (switch_uuid != null) args.addAll(['--switch_uuid', switch_uuid]);
-    if (param["relay"] != null) args.add("--relay");
     return args;
   }
 
@@ -2467,9 +2433,6 @@ connect(BuildContext context, String id,
     } catch (_) {}
   }
   id = id.replaceAll(' ', '');
-  final oldId = id;
-  id = await bind.mainHandleRelayId(id: id);
-  forceRelay = id != oldId || forceRelay;
   assert(!(isFileTransfer && isTcpTunneling && isRDP),
       "more than one connect type");
 
@@ -2800,61 +2763,6 @@ bool get kUseCompatibleUiMode =>
     const [WindowsTarget.w7].contains(windowsBuildNumber.windowsVersion);
 
 bool get isWin10 => windowsBuildNumber.windowsVersion == WindowsTarget.w10;
-
-class ServerConfig {
-  late String idServer;
-  late String relayServer;
-  late String apiServer;
-  late String key;
-
-  ServerConfig(
-      {String? idServer, String? relayServer, String? apiServer, String? key}) {
-    this.idServer = idServer?.trim() ?? '';
-    this.relayServer = relayServer?.trim() ?? '';
-    this.apiServer = apiServer?.trim() ?? '';
-    this.key = key?.trim() ?? '';
-  }
-
-  /// decode from shared string (from user shared or rustdesk-server generated)
-  /// also see [encode]
-  /// throw when decoding failure
-  ServerConfig.decode(String msg) {
-    var json = {};
-    try {
-      // back compatible
-      json = jsonDecode(msg);
-    } catch (err) {
-      final input = msg.split('').reversed.join('');
-      final bytes = base64Decode(base64.normalize(input));
-      json = jsonDecode(utf8.decode(bytes, allowMalformed: true));
-    }
-    idServer = json['host'] ?? '';
-    relayServer = json['relay'] ?? '';
-    apiServer = json['api'] ?? '';
-    key = json['key'] ?? '';
-  }
-
-  /// encode to shared string
-  /// also see [ServerConfig.decode]
-  String encode() {
-    Map<String, String> config = {};
-    config['host'] = idServer.trim();
-    config['relay'] = relayServer.trim();
-    config['api'] = apiServer.trim();
-    config['key'] = key.trim();
-    return base64UrlEncode(Uint8List.fromList(jsonEncode(config).codeUnits))
-        .split('')
-        .reversed
-        .join();
-  }
-
-  /// from local options
-  ServerConfig.fromOptions(Map<String, dynamic> options)
-      : idServer = options['custom-rendezvous-server'] ?? "",
-        relayServer = options['relay-server'] ?? "",
-        apiServer = options['api-server'] ?? "",
-        key = options['key'] ?? "";
-}
 
 Widget dialogButton(String text,
     {required VoidCallback? onPressed,
@@ -3429,100 +3337,6 @@ class _CountDownButtonState extends State<_CountDownButton> {
       isOutline: true,
     );
   }
-}
-
-importConfig(List<TextEditingController>? controllers, List<RxString>? errMsgs,
-    String? text) {
-  text = text?.trim();
-  if (text != null && text.isNotEmpty) {
-    try {
-      final sc = ServerConfig.decode(text);
-      if (isWeb || isIOS) {
-        sc.relayServer = '';
-      }
-      if (sc.idServer.isNotEmpty) {
-        Future<bool> success = setServerConfig(controllers, errMsgs, sc);
-        success.then((value) {
-          if (value) {
-            showToast(translate('Import server configuration successfully'));
-          } else {
-            showToast(translate('Invalid server configuration'));
-          }
-        });
-      } else {
-        showToast(translate('Invalid server configuration'));
-      }
-      return sc;
-    } catch (e) {
-      showToast(translate('Invalid server configuration'));
-    }
-  } else {
-    showToast(translate('Clipboard is empty'));
-  }
-}
-
-Future<bool> setServerConfig(
-  List<TextEditingController>? controllers,
-  List<RxString>? errMsgs,
-  ServerConfig config,
-) async {
-  String removeEndSlash(String input) {
-    if (input.endsWith('/')) {
-      return input.substring(0, input.length - 1);
-    }
-    return input;
-  }
-
-  config.idServer = removeEndSlash(config.idServer.trim());
-  config.relayServer = removeEndSlash(config.relayServer.trim());
-  config.apiServer = removeEndSlash(config.apiServer.trim());
-  config.key = config.key.trim();
-  if (controllers != null) {
-    controllers[0].text = config.idServer;
-    controllers[1].text = config.relayServer;
-    controllers[2].text = config.apiServer;
-    controllers[3].text = config.key;
-  }
-  // id
-  if (config.idServer.isNotEmpty && errMsgs != null) {
-    errMsgs[0].value = translate(await bind.mainTestIfValidServer(
-        server: config.idServer, testWithProxy: true));
-    if (errMsgs[0].isNotEmpty) {
-      return false;
-    }
-  }
-  // relay
-  if (config.relayServer.isNotEmpty && errMsgs != null) {
-    errMsgs[1].value = translate(await bind.mainTestIfValidServer(
-        server: config.relayServer, testWithProxy: true));
-    if (errMsgs[1].isNotEmpty) {
-      return false;
-    }
-  }
-  // api
-  if (config.apiServer.isNotEmpty && errMsgs != null) {
-    if (!config.apiServer.startsWith('http://') &&
-        !config.apiServer.startsWith('https://')) {
-      errMsgs[2].value =
-          '${translate("API Server")}: ${translate("invalid_http")}';
-      return false;
-    }
-  }
-  final oldApiServer = await bind.mainGetApiServer();
-
-  // should set one by one
-  await bind.mainSetOption(
-      key: 'custom-rendezvous-server', value: config.idServer);
-  await bind.mainSetOption(key: 'relay-server', value: config.relayServer);
-  await bind.mainSetOption(key: 'api-server', value: config.apiServer);
-  await bind.mainSetOption(key: 'key', value: config.key);
-  final newApiServer = await bind.mainGetApiServer();
-  if (oldApiServer.isNotEmpty &&
-      oldApiServer != newApiServer &&
-      gFFI.userModel.isLogin) {
-    gFFI.userModel.logOut(apiServer: oldApiServer);
-  }
-  return true;
 }
 
 ColorFilter? svgColor(Color? color) {

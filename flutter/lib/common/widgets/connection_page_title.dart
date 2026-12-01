@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../common.dart';
+import '../landesk_text.dart';
 
-Widget getConnectionPageTitle(BuildContext context, bool isWeb) {
+Widget getConnectionPageTitle(BuildContext context) {
   return Row(
     children: [
       Expanded(
@@ -20,7 +21,7 @@ Widget getConnectionPageTitle(BuildContext context, bool isWeb) {
           ).marginOnly(right: 4),
           Tooltip(
             waitDuration: Duration(milliseconds: 300),
-            message: translate(isWeb ? "web_id_input_tip" : "id_input_tip"),
+            message: landeskText(context, 'Connect with a LAN or Tailscale IP address. Passwords and host approval still apply.'),
             child: Icon(
               Icons.help_outline_outlined,
               size: 16,
