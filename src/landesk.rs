@@ -128,3 +128,82 @@ pub fn start_macos_tray(args: &[String]) {
         }
     }
 }
+
+/// The peer file contains the encrypted remembered password. Keep it opaque.
+#[cfg(feature = "flutter")]
+pub fn change_peer_ip(old: &str, new: &str) -> Result<(), &'static str> {
+    use crate::client::Interface;
+    use hbb_common::sodiumoxide::base64;
+
+    let path = |id: &str| -> Result<std::path::PathBuf, &'static str> {
+        crate::landesk_native_policy::endpoint(id, 21118)
+            .map_err(|_| "Enter a private IP address")?;
+        let name = if id.contains(':') {
+            format!("base64_{}", base64::encode(id, base64::Variant::Original))
+        } else {
+            id.to_owned()
+        };
+        Ok(config::Config::path("peers").join(format!("{name}.toml")))
+    };
+    let source = path(old)?;
+    let destination = path(new)?;
+    if old == new {
+        return Ok(());
+    }
+    if crate::flutter::sessions::get_sessions().iter().any(|s| {
+        let id = s.get_id();
+        id == old || id == new
+    }) {
+        return Err("Disconnect before changing the IP address");
+    }
+    let mut favorites = config::LocalConfig::get_fav();
+    if favorites.iter().any(|id| id == new) {
+        return Err("This address is already saved");
+    }
+    move_saved_peer(&source, &destination)?;
+    if let Some(id) = favorites.iter_mut().find(|id| id.as_str() == old) {
+        *id = new.to_owned();
+        config::LocalConfig::set_fav(favorites);
+    }
+    if config::LocalConfig::get_remote_id() == old {
+        config::LocalConfig::set_remote_id(new);
+    }
+    Ok(())
+}
+
+#[cfg(any(feature = "flutter", test))]
+fn move_saved_peer(source: &std::path::Path, destination: &std::path::Path) -> Result<(), &'static str> {
+    // Link first so an existing destination can never be overwritten.
+    std::fs::hard_link(source, destination).map_err(|e| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => "This address is already saved",
+        _ => "Could not move the saved computer",
+    })?;
+    if std::fs::remove_file(source).is_err() {
+        if let Err(e) = std::fs::remove_file(destination) {
+            hbb_common::log::error!("Failed to roll back peer address change: {e}");
+        }
+        return Err("Could not move the saved computer");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod saved_peer_tests {
+    #[test]
+    fn changing_ip_preserves_password_and_refuses_to_replace_another_peer() {
+        use std::fs;
+        let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        fs::create_dir(&dir).unwrap();
+        let old = dir.join("192.168.1.2.toml");
+        let new = dir.join("192.168.1.3.toml");
+        let occupied = dir.join("192.168.1.4.toml");
+        fs::write(&old, b"password = [1, 2, 3]").unwrap();
+        fs::write(&occupied, b"password = [4]").unwrap();
+        super::move_saved_peer(&old, &new).unwrap();
+        assert!(!old.exists());
+        assert!(super::move_saved_peer(&new, &occupied).is_err());
+        assert_eq!(fs::read(&new).unwrap(), b"password = [1, 2, 3]");
+        assert_eq!(fs::read(&occupied).unwrap(), b"password = [4]");
+        fs::remove_dir_all(dir).unwrap();
+    }
+}

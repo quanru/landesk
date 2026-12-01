@@ -10,6 +10,7 @@ import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
 import '../../common.dart';
+import '../landesk_text.dart';
 import '../../common/formatter/id_formatter.dart';
 import '../../models/peer_model.dart';
 import '../../models/platform_model.dart';
@@ -1054,6 +1055,44 @@ abstract class BasePeerCard extends StatelessWidget {
     );
   }
 
+  MenuEntryBase<String> _changeIpAction(BuildContext context) {
+    final title = landeskText(context, 'Change IP address');
+    return MenuEntryButton<String>(
+      childBuilder: (style) => Text(title, style: style),
+      proc: () async {
+        var address = peer.id;
+        final value = await showDialog<String>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(title),
+            content: TextFormField(
+              autofocus: true,
+              initialValue: peer.id,
+              decoration: InputDecoration(
+                helperText: landeskText(ctx, 'Use the new address of the same computer'),
+              ),
+              onChanged: (v) => address = v.trim(),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(translate('Cancel'))),
+              TextButton(onPressed: () => Navigator.pop(ctx, address), child: Text(translate('OK'))),
+            ],
+          ),
+        );
+        if (value == null || value == peer.id) return;
+        final error = await bind.mainChangePeerIp(id: peer.id, address: value);
+        if (error.isNotEmpty) {
+          if (context.mounted) showToast(landeskText(context, error));
+          return;
+        }
+        await bind.mainLoadRecentPeers();
+        await bind.mainLoadFavPeers();
+      },
+      padding: menuPadding,
+      dismissOnClicked: true,
+    );
+  }
+
   @protected
   Future<String> _getAlias(String id) async =>
       await bind.mainGetPeerOption(id: id, key: 'alias');
@@ -1083,6 +1122,7 @@ class RecentPeerCard extends BasePeerCard {
     if (isMobile || isDesktop || isWebDesktop) {
       menuItems.add(_renameAction(peer.id));
     }
+    if (!isWeb) menuItems.add(_changeIpAction(context));
     if (await bind.mainPeerHasPassword(id: peer.id)) {
       menuItems.add(_unrememberPasswordAction(peer.id));
     }
@@ -1126,6 +1166,7 @@ class FavoritePeerCard extends BasePeerCard {
     if (isMobile || isDesktop || isWebDesktop) {
       menuItems.add(_renameAction(peer.id));
     }
+    if (!isWeb) menuItems.add(_changeIpAction(context));
     if (await bind.mainPeerHasPassword(id: peer.id)) {
       menuItems.add(_unrememberPasswordAction(peer.id));
     }

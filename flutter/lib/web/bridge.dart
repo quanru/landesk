@@ -1122,6 +1122,10 @@ class RustdeskImpl {
         () => js.context.callMethod('getByName', ['peer_exists', id]));
   }
 
+  Future<String> mainChangePeerIp(
+          {required String id, required String address, dynamic hint}) async =>
+      throw UnsupportedError('Native peer settings required');
+
   Future<void> mainLoadRecentPeers({dynamic hint}) {
     return Future(
         () => js.context.callMethod('getByName', ['load_recent_peers']));
