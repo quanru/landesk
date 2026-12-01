@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'package:dynamic_layouts/dynamic_layouts.dart';
 import 'package:flutter/foundation.dart';
@@ -296,7 +297,7 @@ class _PeersViewState extends State<_PeersView>
               _curPeers.addAll(peers.map((e) => e.id));
               _queryOnlines(true);
             }
-            return child;
+            return _PeerScrollEdges(child: child);
           } else {
             return const Center(
               child: CircularProgressIndicator(),
@@ -594,5 +595,67 @@ class MyGroupPeerView extends BasePeersView {
       }
     }
     return true;
+  }
+}
+
+// The scrolling child owns its controller and keeps the same hit targets.
+class _PeerScrollEdges extends StatefulWidget {
+  const _PeerScrollEdges({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_PeerScrollEdges> createState() => _PeerScrollEdgesState();
+}
+
+class _PeerScrollEdgesState extends State<_PeerScrollEdges> {
+  var _edges = (false, false);
+  var _pending = (false, false);
+  bool _updateQueued = false;
+
+  bool _update(ScrollMetrics metrics, int depth) {
+    if (depth != 0 || metrics.axis != Axis.vertical) return false;
+    _pending = (metrics.extentBefore > 1, metrics.extentAfter > 1);
+    if (!_updateQueued && _pending != _edges) {
+      _updateQueued = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _updateQueued = false;
+        if (mounted && _pending != _edges) setState(() => _edges = _pending);
+      });
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (event) => _update(event.metrics, event.depth),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (event) => _update(event.metrics, event.depth),
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) {
+            if (bounds.height == 0 || MediaQuery.highContrastOf(context)) {
+              return const LinearGradient(
+                colors: [Colors.black, Colors.black],
+              ).createShader(bounds);
+            }
+            final fade = math.min(14 / bounds.height, 0.25);
+            return LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                _edges.$1 ? Colors.transparent : Colors.black,
+                Colors.black,
+                Colors.black,
+                _edges.$2 ? Colors.transparent : Colors.black,
+              ],
+              stops: [0, fade, 1 - fade, 1],
+            ).createShader(bounds);
+          },
+          child: widget.child,
+        ),
+      ),
+    );
   }
 }
