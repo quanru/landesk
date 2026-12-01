@@ -42,6 +42,7 @@ pub fn initialize() {
                     "hide-websocket-settings", "disable-change-id"] {
             builtins.insert(key.to_owned(), "Y".to_owned());
         }
+        builtins.insert("register-device".to_owned(), "N".to_owned());
         builtins.insert("allow-deep-link-server-settings".to_owned(), "N".to_owned());
         builtins.insert("allow-deep-link-password".to_owned(), "N".to_owned());
         drop(builtins);

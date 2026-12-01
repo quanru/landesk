@@ -9,7 +9,6 @@ import 'package:zxing2/qrcode.dart';
 
 import '../../common.dart';
 import '../../models/platform_model.dart';
-import '../widgets/dialog.dart';
 
 class ScanPage extends StatefulWidget {
   @override
@@ -71,7 +70,7 @@ class _ScanPageState extends State<ScanPage> {
     });
     scanSubscription = controller.scannedDataStream.listen((scanData) {
       if (scanData.code != null) {
-        showServerSettingFromQr(scanData.code!);
+        _openLink(scanData.code!);
       }
     });
   }
@@ -97,11 +96,7 @@ class _ScanPageState extends State<ScanPage> {
 
         var reader = QRCodeReader();
         var result = reader.decode(bitmap);
-        if (result.text.startsWith(bind.mainUriPrefixSync())) {
-          handleUriLink(uriString: result.text);
-        } else {
-          showServerSettingFromQr(result.text);
-        }
+        _openLink(result.text);
       } catch (e) {
         showToast('No QR code found');
       }
@@ -146,19 +141,12 @@ class _ScanPageState extends State<ScanPage> {
     super.dispose();
   }
 
-  void showServerSettingFromQr(String data) async {
-    closeConnection();
+  Future<void> _openLink(String data) async {
     await controller?.pauseCamera();
-    if (!data.startsWith('config=')) {
-      showToast('Invalid QR code');
-      return;
-    }
-    try {
-      final sc = ServerConfig.decode(data.substring(7));
-      Timer(Duration(milliseconds: 60), () {
-        showServerSettingsWithValue(sc, gFFI.dialogManager, null);
-      });
-    } catch (e) {
+    closeConnection();
+    if (data.startsWith(bind.mainUriPrefixSync())) {
+      handleUriLink(uriString: data);
+    } else {
       showToast('Invalid QR code');
     }
   }

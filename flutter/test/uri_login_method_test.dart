@@ -2,6 +2,19 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('private IP links work and server or relay links are rejected', () {
+    expect(urlLinkToCmdArgs(Uri.parse('landesk://connect/192.168.1.4:21119')),
+        ['--connect', '192.168.1.4:21119']);
+    for (final url in [
+      'landesk://connect/192.168.1.4?relay=true',
+      'landesk://connect/192.168.1.4/r',
+      'landesk://connect/192.168.1.4@public',
+      'landesk://config/example',
+    ]) {
+      expect(urlLinkToCmdArgs(Uri.parse(url)), isNull, reason: url);
+    }
+  });
+
   test('request-approval links preserve their connection type', () {
     for (final type in [
       'connect',

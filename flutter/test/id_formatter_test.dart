@@ -17,10 +17,6 @@ void main() {
       expect(formatID('53\u00a0464\u00a0938'), '53 464 938');
     });
 
-    test('keeps the relay suffix', () {
-      expect(formatID(r'53464938\r'), r'53 464 938\r');
-    });
-
     test('leaves non-numeric input alone', () {
       expect(formatID('my-host.example.com'), 'my-host.example.com');
     });

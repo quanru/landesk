@@ -40,11 +40,6 @@ final _whitespace = RegExp(r'\s');
 
 String formatID(String id) {
   String id2 = id.replaceAll(_whitespace, '');
-  String suffix = '';
-  if (id2.endsWith(r'\r') || id2.endsWith(r'/r')) {
-    suffix = id2.substring(id2.length - 2, id2.length);
-    id2 = id2.substring(0, id2.length - 2);
-  }
   if (int.tryParse(id2) == null) return id;
   String newID = '';
   if (id2.length <= 3) {
@@ -57,7 +52,7 @@ String formatID(String id) {
       newID += " ${id2.substring(i, i + 3)}";
     }
   }
-  return newID + suffix;
+  return newID;
 }
 
 String trimID(String id) {

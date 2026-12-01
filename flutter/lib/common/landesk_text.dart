@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 const _chinese = <String, String>{
+  'About LanDesk': '关于 LanDesk',
   'Settings protected during remote access': '远控连接期间，设置已受保护',
   'Disconnect the remote session, then unlock Security settings on this computer to change the password. Settings become available automatically after disconnection.': '当前有远控连接，且未允许远端修改配置。请先断开连接，再在这台电脑上解锁安全设置、更改密码。连接断开后，设置会自动恢复操作。',
   'Back to home': '返回首页',
