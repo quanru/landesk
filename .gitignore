@@ -70,3 +70,4 @@ flutter/web/
 
 # Untracked dependency cache left by the removed browser client
 /web/node_modules/
+flutter/*.sh

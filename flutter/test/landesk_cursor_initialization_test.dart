@@ -41,17 +41,25 @@ class _Session extends Fake implements FFI {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('opening or reinitializing a Mac stream preserves the remote pointer',
+  for (final mobile in [false, true]) {
+    final client = mobile ? 'mobile' : 'desktop';
+    test(
+      'opening or reinitializing a Mac stream from $client preserves the pointer',
       () async {
-    final wasMobile = common.isMobile;
-    common.isMobile = true;
-    addTearDown(() => common.isMobile = wasMobile);
-    final ffi = _Session();
-    addTearDown(ffi.cursorModel.dispose);
-    await ffi.cursorModel.updateCursorPosition({'x': '480', 'y': '270'}, 'mac');
-    await initializeCursorAndCanvas(ffi);
-    await initializeCursorAndCanvas(ffi);
-    expect(ffi.inputModel.moves, isEmpty);
-    expect(ffi.cursorModel.offset, const Offset(480, 270));
-  });
+        final wasMobile = common.isMobile;
+        common.isMobile = mobile;
+        addTearDown(() => common.isMobile = wasMobile);
+        final ffi = _Session();
+        addTearDown(ffi.cursorModel.dispose);
+        await ffi.cursorModel.updateCursorPosition({
+          'x': '480',
+          'y': '270',
+        }, 'mac');
+        await initializeCursorAndCanvas(ffi);
+        await initializeCursorAndCanvas(ffi);
+        expect(ffi.inputModel.moves, isEmpty);
+        expect(ffi.cursorModel.offset, const Offset(480, 270));
+      },
+    );
+  }
 }
