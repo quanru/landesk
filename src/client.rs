@@ -4155,22 +4155,25 @@ pub fn send_pointer_device_event(
     interface.send(Data::Message(msg_out));
 }
 
-/// Activate OS by sending mouse movement.
+/// Activate the OS with a click and, when requested, pointer movement.
 ///
 /// # Arguments
 ///
 /// * `interface` - The interface for sending data.
-/// * `send_left_click` - Whether to send a click event.
-fn activate_os(interface: &impl Interface, send_left_click: bool) {
+/// * `send_left_click` - Whether to send a left or right click.
+/// * `move_pointer` - Whether to move the pointer before clicking.
+fn activate_os(interface: &impl Interface, send_left_click: bool, move_pointer: bool) {
     let left_down = MOUSE_BUTTON_LEFT << 3 | MOUSE_TYPE_DOWN;
     let left_up = MOUSE_BUTTON_LEFT << 3 | MOUSE_TYPE_UP;
     let right_down = MOUSE_BUTTON_RIGHT << 3 | MOUSE_TYPE_DOWN;
     let right_up = MOUSE_BUTTON_RIGHT << 3 | MOUSE_TYPE_UP;
     send_mouse(left_up, 0, 0, false, false, false, false, interface);
     std::thread::sleep(Duration::from_millis(50));
-    send_mouse(0, 0, 0, false, false, false, false, interface);
-    std::thread::sleep(Duration::from_millis(50));
-    send_mouse(0, 3, 3, false, false, false, false, interface);
+    if move_pointer {
+        send_mouse(0, 0, 0, false, false, false, false, interface);
+        std::thread::sleep(Duration::from_millis(50));
+        send_mouse(0, 3, 3, false, false, false, false, interface);
+    }
     let (click_down, click_up) = if send_left_click {
         (left_down, left_up)
     } else {
@@ -4199,7 +4202,7 @@ fn activate_os(interface: &impl Interface, send_left_click: bool) {
 /// * `interface` - The interface for sending data.
 pub fn input_os_password(p: String, activate: bool, interface: impl Interface) {
     std::thread::spawn(move || {
-        _input_os_password(p, activate, interface);
+        _input_os_password(p, activate, true, interface);
     });
 }
 
@@ -4209,12 +4212,13 @@ pub fn input_os_password(p: String, activate: bool, interface: impl Interface) {
 ///
 /// * `p` - The password.
 /// * `activate` - Whether to activate OS.
+/// * `move_pointer` - Whether activation should move the pointer.
 /// * `interface` - The interface for sending data.
-fn _input_os_password(p: String, activate: bool, interface: impl Interface) {
+fn _input_os_password(p: String, activate: bool, move_pointer: bool, interface: impl Interface) {
     let input_password = !p.is_empty();
     if activate {
         // Click event is used to bring up the password input box.
-        activate_os(&interface, input_password);
+        activate_os(&interface, input_password, move_pointer);
         std::thread::sleep(Duration::from_millis(1200));
     }
     if !input_password {
@@ -4236,12 +4240,14 @@ fn _input_os_password(p: String, activate: bool, interface: impl Interface) {
 /// itself, only if it is there right then. Keys typed from here land in whatever has focus if the
 /// screen is not locked by the time they arrive.
 pub fn auto_login(p: String, pi: &PeerInfo, interface: impl Interface) {
+    // Clicking wakes the login window without warping into a macOS Hot Corner.
+    let move_pointer = pi.platform != crate::common::PLATFORM_MACOS;
     if !is_peer_handling_os_login(pi) {
-        input_os_password(p, true, interface);
+        std::thread::spawn(move || _input_os_password(p, true, move_pointer, interface));
         return;
     }
     std::thread::spawn(move || {
-        activate_os(&interface, true);
+        activate_os(&interface, true, move_pointer);
         std::thread::sleep(Duration::from_millis(1200));
         let mut msg_out = Message::new();
         msg_out.set_os_login(OSLogin {

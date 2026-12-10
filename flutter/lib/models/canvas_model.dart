@@ -197,7 +197,13 @@ class CanvasModel with ChangeNotifier {
       notifyListeners();
     }
     if (!isMobile && refreshMousePos) {
-      parent.target?.inputModel.refreshMousePos();
+      // Before local pointer input, Offset.zero can map to a macOS Hot Corner.
+      final ffi = parent.target;
+      if (ffi != null &&
+          (ffi.ffiModel.pi.platform != kPeerPlatformMacOS ||
+              ffi.inputModel.lastMousePos != Offset.zero)) {
+        ffi.inputModel.refreshMousePos();
+      }
     }
     tryUpdateScrollStyle(Duration.zero, style);
   }

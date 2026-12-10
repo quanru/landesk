@@ -1960,7 +1960,10 @@ class ImageModel with ChangeNotifier {
     if (_disposeIfStale(image, isCurrentSession)) return;
     if (_image == null && image != null) {
       if (isDesktop || isWebDesktop) {
-        await parent.target?.canvasModel.updateViewStyle();
+        await parent.target?.canvasModel.updateViewStyle(
+          refreshMousePos:
+              parent.target?.ffiModel.pi.platform != kPeerPlatformMacOS,
+        );
         await parent.target?.canvasModel.updateScrollStyle();
         await parent.target?.canvasModel.initializeEdgeScrollEdgeThickness();
       }
@@ -3187,12 +3190,15 @@ class CursorModel with ChangeNotifier {
   }
 
   updateDisplayOriginWithCursor(
-      double x, double y, double xCursor, double yCursor) {
+      double x, double y, double xCursor, double yCursor,
+      {required bool moveRemoteCursor}) {
     _displayOriginX = x;
     _displayOriginY = y;
     _x = xCursor;
     _y = yCursor;
-    parent.target?.inputModel.moveMouse(x, y);
+    if (moveRemoteCursor) {
+      parent.target?.inputModel.moveMouse(x, y);
+    }
     notifyListeners();
   }
 
@@ -3681,7 +3687,9 @@ class FFI {
       ffiModel.resetRestartReconnectState();
       dialogManager.dismissAll();
       try {
-        await canvasModel.updateViewStyle();
+        await canvasModel.updateViewStyle(
+          refreshMousePos: ffiModel.pi.platform != kPeerPlatformMacOS,
+        );
         await canvasModel.updateScrollStyle();
         await canvasModel.initializeEdgeScrollEdgeThickness();
         for (final cb in imageModel.callbacksOnFirstImage) {
@@ -3990,6 +3998,9 @@ Future<Map<String, dynamic>?> getCanvasConfig(SessionID sessionId) async {
 }
 
 Future<void> initializeCursorAndCanvas(FFI ffi) async {
+  // macOS reports its cursor position separately. Sending the display origin
+  // during connection setup can trigger a macOS Hot Corner.
+  final moveRemoteCursor = ffi.ffiModel.pi.platform != kPeerPlatformMacOS;
   var p = await getCanvasConfig(ffi.sessionId);
   int currentDisplay = 0;
   if (p != null) {
@@ -3998,9 +4009,7 @@ Future<void> initializeCursorAndCanvas(FFI ffi) async {
   if (p == null || currentDisplay != ffi.ffiModel.pi.currentDisplay) {
     ffi.cursorModel.updateDisplayOrigin(
         ffi.ffiModel.rect?.left ?? 0, ffi.ffiModel.rect?.top ?? 0,
-        // A Mac reports its cursor position separately. Warping it to the
-        // display origin on a phone connection can activate a hot corner.
-        updateCursorPos: !isMobile || ffi.ffiModel.pi.platform != kPeerPlatformMacOS);
+        updateCursorPos: moveRemoteCursor);
     return;
   }
   double xCursor = p['xCursor'];
@@ -4009,7 +4018,8 @@ Future<void> initializeCursorAndCanvas(FFI ffi) async {
   double yCanvas = p['yCanvas'];
   double scale = p['scale'];
   ffi.cursorModel.updateDisplayOriginWithCursor(ffi.ffiModel.rect?.left ?? 0,
-      ffi.ffiModel.rect?.top ?? 0, xCursor, yCursor);
+      ffi.ffiModel.rect?.top ?? 0, xCursor, yCursor,
+      moveRemoteCursor: moveRemoteCursor);
   ffi.canvasModel.update(xCanvas, yCanvas, scale);
 }
 
