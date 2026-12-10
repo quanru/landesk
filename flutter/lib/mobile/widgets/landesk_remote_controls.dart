@@ -164,14 +164,16 @@ class _LandeskRemoteControlsState extends State<LandeskRemoteControls> {
             if (widget.ffi.appMode.selected != null)
               button(Icons.desktop_windows_outlined, 'Show desktop', desktop),
           ],
-          button(model.touchMode ? Icons.touch_app : Icons.mouse_outlined,
+          if (bind.mainGetBuildinOption(key: kOptionHideToolbarKeyboardSettings) != 'Y')
+            button(model.touchMode ? Icons.touch_app : Icons.mouse_outlined,
             model.touchMode ? 'Touch mode' : 'Mouse mode', enabled ? () async {
               model.toggleTouchMode();
               setState(() {});
               await bind.mainSetLocalOption(key: kOptionTouchMode,
                 value: model.touchMode ? 'Y' : 'N');
             } : null),
-          button(Icons.settings_outlined, 'Display', widget.onOptions),
+          if (bind.mainGetBuildinOption(key: kOptionHideToolbarDisplaySettings) != 'Y')
+            button(Icons.settings_outlined, 'Display', widget.onOptions),
           button(Icons.chat_bubble_outline, 'Chat', widget.onChat),
           button(Icons.more_horiz, 'Control Actions', widget.onActions),
           button(Icons.close, 'Disconnect', widget.onClose),

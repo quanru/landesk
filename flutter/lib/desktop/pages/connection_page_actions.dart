@@ -46,18 +46,20 @@ extension _ConnectionPageActions on _ConnectionPageState {
                               'Transfer file',
                               () => onConnect(isFileTransfer: true)
                             ),
-                            (
-                              'View camera',
-                              () => onConnect(isViewCamera: true)
-                            ),
-                            (
-                              '${translate('Terminal')} (beta)',
-                              () => onConnect(isTerminal: true)
-                            ),
+                            if (!isViewCameraMenuHidden())
+                              (
+                                'View camera',
+                                () => onConnect(isViewCamera: true)
+                              ),
+                            if (!isTerminalMenuHidden())
+                              (
+                                '${translate('Terminal')} (beta)',
+                                () => onConnect(isTerminal: true)
+                              ),
                             // `connect` routes this through the
                             // desktop path only; the peer card gates
                             // it the same way.
-                            if (isDesktop)
+                            if (isDesktop && !isTcpTunnelingMenuHidden())
                               (
                                 'TCP tunneling',
                                 () => onConnect(isTcpTunneling: true)

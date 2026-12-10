@@ -19,7 +19,6 @@ import '../widgets/connection_action_button.dart';
 import '../../common/formatter/id_formatter.dart';
 import '../../common/widgets/peer_tab_page.dart';
 import '../../common/widgets/autocomplete.dart';
-import '../../common/widgets/request_approval_menu.dart';
 import '../../models/platform_model.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 
@@ -299,7 +298,7 @@ class _ConnectionPageState extends State<ConnectionPage>
         isTcpTunneling: isTcpTunneling);
   }
 
-  RequestApprovalMenu _requestApprovalMenu(BuildContext context) {
+  MenuEntrySubMenu<String> _requestApprovalMenu(BuildContext context) {
     MenuEntryButton<String> action(String title,
             {bool isFileTransfer = false,
             bool isViewCamera = false,
@@ -317,16 +316,19 @@ class _ConnectionPageState extends State<ConnectionPage>
           dismissOnClicked: true,
         );
 
-    return RequestApprovalMenu(
-      title: translate('Request approval'),
+    return MenuEntrySubMenu<String>(
+      text: translate('Request approval'),
+      dismissParentOnCanceled: true,
       padding: EdgeInsets.symmetric(horizontal: kDesktopMenuPadding.left),
       arrowScale: MenuConfig.iconScale,
       entries: [
         action('Connect'),
         action('Transfer file', isFileTransfer: true),
-        action('View camera', isViewCamera: true),
-        action('${translate('Terminal')} (beta)', isTerminal: true),
-        if (isDesktop) action('TCP tunneling', isTcpTunneling: true),
+        if (!isViewCameraMenuHidden()) action('View camera', isViewCamera: true),
+        if (!isTerminalMenuHidden())
+          action('${translate('Terminal')} (beta)', isTerminal: true),
+        if (isDesktop && !isTcpTunnelingMenuHidden())
+          action('TCP tunneling', isTcpTunneling: true),
       ],
     );
   }
