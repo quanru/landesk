@@ -127,6 +127,8 @@ class ServerModel with ChangeNotifier {
   TextEditingController get serverPasswd => _serverPasswd;
 
   List<Client> get clients => _clients;
+  bool get hasPendingApproval =>
+      _clients.any((client) => !client.authorized && !client.disconnected);
 
   final controller = ScrollController();
 
@@ -172,7 +174,7 @@ class ServerModel with ChangeNotifier {
             }
           } else {
             _zeroClientLengthCounter = 0;
-            if (!hideCm) showCmWindow();
+            if (!hideCm && hasPendingApproval) showCmWindow();
           }
         }
       }
@@ -523,7 +525,7 @@ class ServerModel with ChangeNotifier {
     if (desktopType == DesktopType.cm) {
       if (_clients.isEmpty) {
         hideCmWindow();
-      } else if (!hideCm) {
+      } else if (!hideCm && hasPendingApproval) {
         showCmWindow();
       }
     }
@@ -567,7 +569,7 @@ class ServerModel with ChangeNotifier {
         _clients.removeAt(index_disconnected);
         tabController.remove(index_disconnected);
       }
-      if (desktopType == DesktopType.cm && !hideCm) {
+      if (desktopType == DesktopType.cm && !hideCm && hasPendingApproval) {
         showCmWindow();
       }
       scrollToBottom();
@@ -586,13 +588,11 @@ class ServerModel with ChangeNotifier {
         closable: false,
         onTap: () {},
         page: desktop.buildConnectionCard(client)));
-    Future.delayed(Duration.zero, () async {
-      if (!hideCm) windowOnTop(null);
-    });
+
     // Only do the hidden task when on Desktop.
     if (client.authorized && isDesktop) {
       cmHiddenTimer = Timer(const Duration(seconds: 3), () {
-        if (!hideCm) windowManager.minimize();
+        if (!hideCm && !hasPendingApproval) windowManager.minimize();
         cmHiddenTimer = null;
       });
     }
