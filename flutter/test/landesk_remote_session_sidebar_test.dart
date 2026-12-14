@@ -82,13 +82,14 @@ void main() {
     await tester.binding.setSurfaceSize(null);
   });
 
-  testWidgets('restore control has a small tab and a 48-point tap target', (
+  testWidgets('restore control has a draggable grip and a 44 by 64 tap target', (
     tester,
   ) async {
     const size = Size(852, 393);
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     var taps = 0;
+    var holds = 0;
     await tester.pumpWidget(MaterialApp(
       home: MediaQuery(
         data: const MediaQueryData(
@@ -102,6 +103,7 @@ void main() {
               label: 'Control Actions',
               icon: Icons.chevron_left,
               compact: true,
+              onHold: () => holds++,
               onPressed: () => taps++,
             ),
           ),
@@ -109,17 +111,23 @@ void main() {
       ),
     ));
 
-    final tab = tester.getRect(find.descendant(
-      of: find.byType(RemoteEdgeControl),
-      matching: find.byType(Material),
-    ).first);
-    final target = tester.getRect(find.byType(IconButton));
-    expect(tab.size, const Size(24, 32));
-    expect(tab.right, size.width - 59);
-    expect(target.size, const Size(48, 48));
-    expect(tester.getCenter(find.byIcon(Icons.chevron_left)), tab.center);
+    final grip = find.byKey(const ValueKey('sidebar-grip'));
+    final tab = tester.getRect(grip);
+    final target = tester.getRect(find.byType(RemoteEdgeControl));
+    expect(tab.size, const Size(4, 40));
+    expect(target.size, const Size(44, 64));
     await tester.tapAt(Offset(target.left + 4, target.center.dy));
     expect(taps, 1);
+    await tester.longPress(grip);
+    expect(holds, 1);
+    expect(taps, 1);
+    await tester.drag(grip, const Offset(-80, 0));
+    await tester.pumpAndSettle();
+    expect(taps, 2);
+    await tester.drag(grip, const Offset(-600, 80));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(grip).dx, lessThan(48));
+    expect(tester.getCenter(grip).dy, greaterThan(tab.center.dy));
   });
 
   testWidgets(
