@@ -12,6 +12,7 @@ import 'custom_key_overlay.dart';
 import 'remote_input_stack.dart';
 import 'remote_session_sidebar.dart';
 import 'remote_shortcut.dart';
+import 'shortcut_profile.dart';
 import 'window_overview.dart';
 import 'app_mode_picker.dart';
 
@@ -36,6 +37,21 @@ class _LandeskRemoteControlsState extends State<LandeskRemoteControls> {
   final keys = GlobalKey<CustomKeyOverlayState>();
   bool expanded = true;
   bool keysVisible = true;
+  bool editingKeys = false;
+  final _editorFocus = FocusNode(skipTraversal: true);
+  FocusNode? _priorFocus;
+
+  void _editingChanged(bool editing) {
+    if (editing == editingKeys) return;
+    if (editing) {
+      _priorFocus = FocusManager.instance.primaryFocus;
+      _editorFocus.requestFocus();
+    } else {
+      if (_priorFocus?.context != null) _priorFocus?.requestFocus();
+      _priorFocus = null;
+    }
+    setState(() => editingKeys = editing);
+  }
 
   @override
   void initState() {
@@ -50,6 +66,7 @@ class _LandeskRemoteControlsState extends State<LandeskRemoteControls> {
   @override
   void dispose() {
     widget.ffi.appMode.removeListener(appModeChanged);
+    _editorFocus.dispose();
     super.dispose();
   }
 
@@ -143,9 +160,10 @@ class _LandeskRemoteControlsState extends State<LandeskRemoteControls> {
       label: landeskText(context, translate(label)), onPressed: action, selected: selected);
     return RemoteSessionLayout(
       overlayRail: widget.ffi.appMode.selected != null,
-      rail: !ready ? null : !expanded || keyboardOpen
+      rail: !ready || (editingKeys && showKeys) ? null : !expanded || keyboardOpen
         ? RemoteEdgeControl(label: translate(keyboardOpen ? 'Hide' : 'Control Actions'),
             compact: !keyboardOpen,
+            onHold: showKeys ? () => keys.currentState?.setVisible(!keysVisible) : null,
             icon: keyboardOpen ? Icons.keyboard_hide_outlined : Icons.chevron_left,
             onPressed: keyboardOpen ? widget.onHideKeyboard
                 : () => setState(() => expanded = true))
@@ -156,6 +174,7 @@ class _LandeskRemoteControlsState extends State<LandeskRemoteControls> {
             keys.currentState?.setVisible(!keysVisible);
           } : null, selected: keysVisible),
           button(Icons.edit_outlined, 'Edit layout', enabled ? () {
+            setState(() => expanded = false);
             keys.currentState?.editLayout();
           } : null),
           button(Icons.window_outlined, 'All windows', enabled ? overview : null),
@@ -178,13 +197,23 @@ class _LandeskRemoteControlsState extends State<LandeskRemoteControls> {
           button(Icons.more_horiz, 'Control Actions', widget.onActions),
           button(Icons.close, 'Disconnect', widget.onClose),
         ]),
-      child: RemoteInputStack(child: widget.child, controls: Offstage(
+      child: RemoteInputStack(
+        child: AbsorbPointer(absorbing: editingKeys, child: widget.child),
+        controls: Focus(focusNode: _editorFocus, child: Offstage(
         offstage: !showKeys,
         child: SafeArea(child: CustomKeyOverlay(key: keys, active: showKeys,
+          onEditingChanged: _editingChanged,
+          onKeyboard: widget.onKeyboard,
           onVisibilityChanged: (value) {
             if (mounted && value != keysVisible) setState(() => keysVisible = value);
           },
-          isMac: model.pi.platform == kPeerPlatformMacOS,
+          remoteAspect: model.rect?.size.aspectRatio ?? 16 / 9,
+          profile: switch (model.pi.platform) {
+            kPeerPlatformMacOS => ShortcutProfile.mac,
+            kPeerPlatformLinux => model.pi.platformAdditions['landesk_super_shortcuts'] == true
+                ? ShortcutProfile.omarchy : ShortcutProfile.linux,
+            _ => ShortcutProfile.windows,
+          },
           profileId: widget.ffi.id, translate: (text) => translate(text),
           send: shortcut, write: write,
           rightClick: () async {
@@ -194,7 +223,7 @@ class _LandeskRemoteControlsState extends State<LandeskRemoteControls> {
             if (canInput) await widget.ffi.inputModel.scroll(steps);
           },
         )),
-      )),
+      ))),
     );
   });
 }

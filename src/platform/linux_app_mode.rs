@@ -79,6 +79,48 @@ fn query(socket: &Path, name: &str) -> AppResult<Value> {
         .map_err(|_| "Invalid Hyprland response.".into())
 }
 
+pub fn has_super_shortcuts() -> bool {
+    match socket_path().and_then(|socket| query(&socket, "binds")) {
+        Ok(binds) => matches_super_shortcuts(&binds),
+        Err(error) => {
+            log::trace!("Cannot check Hyprland shortcuts: {error}");
+            false
+        }
+    }
+}
+
+// Only report a known set of bindings. Commands and descriptions stay local.
+const SUPER_SHORTCUTS: &[(u32, &str, &str)] = &[
+    (64, "S", "Save"),
+    (64, "C", "Copy"),
+    (64, "V", "Paste"),
+    (64, "X", "Cut"),
+    (64, "A", "Select all"),
+    (64, "F", "Find"),
+    (64, "Z", "Undo"),
+    (65, "Z", "Redo"),
+    (64, "TAB", "Switch app"),
+    (64, "equal", "Zoom in (app)"),
+    (64, "minus", "Zoom out (app)"),
+    (0, "PRINT", "Screenshot"),
+    (12, "LEFT", "Previous workspace"),
+    (12, "RIGHT", "Next workspace"),
+];
+
+fn matches_super_shortcuts(binds: &Value) -> bool {
+    let Some(rows) = binds.as_array() else {
+        return false;
+    };
+    SUPER_SHORTCUTS.iter().all(|&(mask, key, description)| {
+        rows.iter().any(|row| {
+            row["submap"] == ""
+                && row["modmask"] == mask
+                && row["key"] == key
+                && row["description"] == description
+        })
+    })
+}
+
 fn window_id(window: &Value) -> Option<u64> {
     u64::from_str_radix(window["address"].as_str()?.strip_prefix("0x")?, 16)
         .ok()
@@ -388,6 +430,21 @@ impl Drop for AppMode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn super_profile_requires_active_desktop_bindings() {
+        let mut binds = Value::Array(
+            SUPER_SHORTCUTS
+                .iter()
+                .map(|(mask, key, description)| {
+                    json!({"submap": "", "modmask": mask, "key": key, "description": description})
+                })
+                .collect(),
+        );
+        assert!(matches_super_shortcuts(&binds));
+        binds[0]["submap"] = json!("special");
+        assert!(!matches_super_shortcuts(&binds));
+    }
 
     #[test]
     fn accepts_only_bounded_window_actions() {

@@ -2082,6 +2082,17 @@ impl Connection<'_> {
                     Err(error) => log::trace!("Cannot check Linux app mode support: {error}"),
                     _ => {}
                 }
+                if matches!(self.lr.my_platform.as_str(), "iOS" | "Android") {
+                    match tokio::task::spawn_blocking(crate::platform::app_mode::has_super_shortcuts)
+                        .await
+                    {
+                        Ok(true) => {
+                            platform_additions.insert("landesk_super_shortcuts".into(), json!(true));
+                        }
+                        Err(error) => log::trace!("Cannot check Linux shortcuts: {error}"),
+                        Ok(false) => {}
+                    }
+                }
                 platform_additions.insert("is_wayland".into(), json!(true));
             }
         }

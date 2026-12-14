@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'virtual_key_style.dart';
 
 /// A single drag-to-scroll wheel. Only its bounds intercept canvas touches.
 class VirtualMouseControls extends StatefulWidget {
@@ -8,15 +9,18 @@ class VirtualMouseControls extends StatefulWidget {
     required this.translate,
     this.editing = false,
     this.positions = const {},
-    required this.onPosition,
-    required this.onPositionEnd,
+    this.opacity = .68, this.embeddedCorners,
+    this.onPosition,
+    this.onPositionEnd,
   });
   final Future<void> Function(int) scroll;
   final String Function(String) translate;
   final bool editing;
   final Map<String, Offset> positions;
-  final void Function(String, Offset) onPosition;
-  final VoidCallback onPositionEnd;
+  final void Function(String, Offset)? onPosition;
+  final double opacity;
+  final BorderRadius? embeddedCorners;
+  final VoidCallback? onPositionEnd;
 
   @override
   State<VirtualMouseControls> createState() => _VirtualMouseControlsState();
@@ -96,12 +100,12 @@ class _VirtualMouseControlsState extends State<VirtualMouseControls>
       return Stack(
         children: [
           Positioned(
-            left: position.dx * width,
-            top: position.dy * height,
+            left: widget.embeddedCorners != null ? 0 : position.dx * width,
+            top: widget.embeddedCorners != null ? 0 : position.dy * height,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onPanUpdate: widget.editing
-                  ? (event) => widget.onPosition(
+                  ? (event) => widget.onPosition?.call(
                       'wheel',
                       Offset(
                         (position.dx + event.delta.dx / width).clamp(0.0, 1.0),
@@ -109,7 +113,7 @@ class _VirtualMouseControlsState extends State<VirtualMouseControls>
                       ),
                     )
                   : null,
-              onPanEnd: widget.editing ? (_) => widget.onPositionEnd() : null,
+              onPanEnd: widget.editing ? (_) => widget.onPositionEnd?.call() : null,
               onPanCancel: widget.editing ? widget.onPositionEnd : null,
               child: Semantics(
                 label: widget.translate('Slide to scroll'),
@@ -150,27 +154,15 @@ class _VirtualMouseControlsState extends State<VirtualMouseControls>
                   },
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 90),
-                    width: size,
+                    width: widget.embeddedCorners != null ? bounds.maxWidth : size,
                     height: size,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: _pointer != null
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(
-                              context,
-                            ).colorScheme.surface.withValues(alpha: .85),
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
-                    ),
+                    decoration: virtualKeyStyle(_pointer != null, corners: widget.embeddedCorners, opacity: widget.opacity),
                     child: Center(
                       child: Container(
                         width: size * .36,
                         height: size * .80,
                         decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHighest,
+                          border: Border.all(color: Colors.white70),
                           borderRadius: BorderRadius.circular(size),
                         ),
                         child: Column(
@@ -179,11 +171,7 @@ class _VirtualMouseControlsState extends State<VirtualMouseControls>
                             Icon(
                               Icons.arrow_drop_up,
                               size: size * .29,
-                              color: _direction < 0
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
+                              color: _direction < 0 ? Colors.white : Colors.white70,
                             ),
                             AnimatedSlide(
                               key: const ValueKey('virtual-wheel-direction'),
@@ -192,19 +180,13 @@ class _VirtualMouseControlsState extends State<VirtualMouseControls>
                               child: Icon(
                                 Icons.circle,
                                 size: size * .16,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
+                                color: Colors.white,
                               ),
                             ),
                             Icon(
                               Icons.arrow_drop_down,
                               size: size * .29,
-                              color: _direction > 0
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
+                              color: _direction > 0 ? Colors.white : Colors.white70,
                             ),
                           ],
                         ),
