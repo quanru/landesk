@@ -21,6 +21,16 @@ import 'home_page.dart';
 import 'mobile_keyboard_shortcuts_page.dart';
 import 'scan_page.dart';
 
+SettingsList _mobileSettingsList(BuildContext context,
+    {required List<AbstractSettingsSection> sections}) {
+  return SettingsList(
+    lightTheme: SettingsThemeData(settingsSectionBackground: Colors.white.withAlpha(153)),
+    darkTheme: SettingsThemeData(
+        settingsSectionBackground: Theme.of(context).colorScheme.surface.withAlpha(153)),
+    sections: sections,
+  );
+}
+
 class SettingsPage extends StatefulWidget implements PageShape {
   @override
   final title = translate("Settings");
@@ -577,7 +587,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
     final disabledSettings = bind.isDisableSettings();
     final hideSecuritySettings =
         bind.mainGetBuildinOption(key: kOptionHideSecuritySetting) == 'Y';
-    final settings = SettingsList(
+    final settings = _mobileSettingsList(context,
       sections: [
         customClientSection,
         if (!bind.isDisableAccount())
@@ -988,7 +998,7 @@ class __DisplayPageState extends State<_DisplayPage> {
         title: Text(translate('Display Settings')),
         centerTitle: true,
       ),
-      body: SettingsList(sections: [
+      body: _mobileSettingsList(context, sections: [
         SettingsSection(
           tiles: [
             _getPopupDialogRadioEntry(
