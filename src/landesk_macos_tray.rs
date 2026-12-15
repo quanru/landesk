@@ -1,25 +1,26 @@
-use hbb_common::libc;
+use hbb_common::{config::Config, libc};
 use std::{
     fs::{File, OpenOptions},
     io,
     os::unix::{fs::OpenOptionsExt, io::AsRawFd},
-    path::Path,
 };
 
 pub fn lock() -> io::Result<Option<File>> {
-    let uid = unsafe { libc::geteuid() };
-    // launchd and the GUI can have different TMPDIR values.
-    acquire(&Path::new("/tmp").join(format!("md.lifeos.LanDesk-tray-{uid}.lock")))
+    lock_named("tray.lock")
 }
 
-fn acquire(path: &Path) -> io::Result<Option<File>> {
+fn lock_named(name: &str) -> io::Result<Option<File>> {
+    // Both launchd and the GUI need the same persistent inode. Cleaning /tmp
+    // can unlink a live lock and let a second process lock its replacement.
+    let dir = Config::path("");
+    std::fs::create_dir_all(&dir)?;
     let file = OpenOptions::new()
         .read(true)
         .write(true)
         .create(true)
         .mode(0o600)
         .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
-        .open(path)?;
+        .open(dir.join(name))?;
     // Keep the inode in place: unlinking it would let another process lock a new file.
     if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
         return Ok(Some(file));
@@ -37,12 +38,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_one_tray_owner_and_release_allows_restart() {
-        let path = std::env::temp_dir().join(format!("landesk-tray-test-{}", std::process::id()));
-        let first = acquire(&path).unwrap().unwrap();
-        assert!(acquire(&path).unwrap().is_none());
-        drop(first);
-        assert!(acquire(&path).unwrap().is_some());
+    fn tray_survives_tmp_cleanup_and_releases_on_exit() {
+        let name = format!("landesk-tray-test-{}", std::process::id());
+        let path = std::path::Path::new("/tmp").join(&name);
+        File::create_new(&path).unwrap();
+        let first = lock_named(&name).unwrap().unwrap();
+        // Simulate macOS cleaning /tmp while the first process still owns the tray.
         std::fs::remove_file(path).unwrap();
+        assert!(lock_named(&name).unwrap().is_none());
+        drop(first);
+        assert!(lock_named(&name).unwrap().is_some());
+        std::fs::remove_file(Config::path(&name)).unwrap();
     }
 }
