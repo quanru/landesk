@@ -27,6 +27,7 @@ import 'package:url_launcher/url_launcher_string.dart';
 import '../../common/widgets/dialog.dart';
 import '../../common/landesk_text.dart';
 import '../../common/widgets/login.dart';
+import '../widgets/landesk_update.dart';
 import '../widgets/native_network_settings.dart';
 import '../widgets/settings_session_guard.dart';
 import '../widgets/tabbar_widget.dart';
@@ -2075,6 +2076,7 @@ class _AboutState extends State<_About> {
                 onPressed: () => openLandeskGuide(context),
                 child: Text(landeskText(context, 'Connection guide')),
               ),
+              const LanDeskUpdatePanel(),
               Container(
                 decoration: const BoxDecoration(color: Color(0xFF2c8cff)),
                 padding:

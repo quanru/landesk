@@ -22,7 +22,11 @@ release.** Current implementation and verification results are recorded in
   Use Tailscale or a VPN when encrypted transport is needed. Ordinary LAN access
   is not automatically encrypted.
 - Public device-ID connections, rendezvous, NAT punching, relays, cloud accounts
-  and automatic online updates are disabled at product entry points.
+  and upstream automatic updates are disabled at product entry points.
+- Desktop bundles include a signed GitHub update feed under Settings → About.
+  Automatic checks, downloads and idle restarts are opt-in. Install a bundle with
+  the updater once to get started. Use the x64 portable archive on Windows and
+  the same installation directory for the Linux service and desktop client.
 - Remote access requires a native client. The embedded browser gateway and Web client have been removed.
 - Virtual keys support combinations, press/release and editable layouts. Theme
   and input controls are shared across the supported Flutter targets.

@@ -36,6 +36,27 @@ fn finish_macos_update(result: hbb_common::ResultType<()>) -> Option<CoreMainAct
     }
 }
 
+// This runs only in a dedicated probe process. Exit 0 also occurs on early
+// launcher failure, so the updater requires an explicit positive exit code.
+#[hbb_common::tokio::main(flavor = "current_thread", crate = "hbb_common::tokio")]
+async fn landesk_update_idle() -> Option<CoreMainAction> {
+    use crate::ipc::{connect, Data};
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let _scope = crate::ipc::UserMainIpcScope::new();
+    let result: hbb_common::ResultType<_> = async {
+        let mut conn = connect(1_000, "").await?;
+        conn.send(&Data::HasNoActiveConns(None)).await?;
+        conn.next_timeout(1_000).await
+    }
+    .await;
+    match result {
+        Ok(Some(Data::HasNoActiveConns(Some(true)))) => std::process::exit(42),
+        Err(err) => log::trace!("Update idle check unavailable: {err}"),
+        _ => {}
+    }
+    None
+}
+
 /// shared by flutter and sciter main function
 ///
 /// [Note]
@@ -104,6 +125,9 @@ pub fn core_main() -> Option<CoreMainAction> {
             }
         }
         i += 1;
+    }
+    if args.len() == 1 && args[0] == "--landesk-update-idle" {
+        return landesk_update_idle();
     }
     #[cfg(target_os = "macos")]
     crate::landesk::start_macos_tray(&args);

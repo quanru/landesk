@@ -61,6 +61,7 @@ jobs:
         flutter build linux --release
         cd ..
         test -x flutter/build/linux/x64/release/bundle/landesk
+        bash tools/desktop-update/build.sh flutter/build/linux/x64/release/bundle
         tar -czf landesk-1.5.1-linux-x86_64.tar.gz -C flutter/build/linux/x64/release/bundle .
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:

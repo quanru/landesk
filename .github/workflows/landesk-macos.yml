@@ -114,6 +114,9 @@ jobs:
         FLUTTER_XCODE_ARCHS="$(uname -m)" FLUTTER_XCODE_ONLY_ACTIVE_ARCH=YES FLUTTER_XCODE_CODE_SIGNING_ALLOWED=NO flutter build macos --release
         cd ..
         cp target/release/service flutter/build/macos/Build/Products/Release/LanDesk.app/Contents/MacOS/
+        arch="${{ matrix.job.arch }}"
+        arch=${arch/x86_64/amd64}
+        GOARCH=${arch/aarch64/arm64} bash tools/desktop-update/build.sh flutter/build/macos/Build/Products/Release/LanDesk.app/Contents/MacOS
         ditto -c -k --sequesterRsrc --keepParent flutter/build/macos/Build/Products/Release/LanDesk.app landesk-1.5.1-macos-${{ matrix.job.arch }}-unsigned.zip
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:

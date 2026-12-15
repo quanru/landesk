@@ -177,6 +177,9 @@ jobs:
           windows-desktop.png
           windows-candidate.json
         if-no-files-found: warn
+    - name: Build Windows updater
+      shell: bash
+      run: bash tools/desktop-update/build.sh rustdesk
     - name: Package portable preview
       shell: pwsh
       run: 'Compress-Archive -Path rustdesk/* -DestinationPath landesk-1.5.1-windows-x86_64-unsigned.zip
