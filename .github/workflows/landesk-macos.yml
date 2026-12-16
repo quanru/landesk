@@ -55,7 +55,12 @@ jobs:
         submodules: recursive
     - name: Install build runtime
       run: |
-        brew install llvm
+        # Use Xcode's matching clang and libclang. Homebrew can compile LLVM from source on Intel.
+        clang_bin=$(xcrun --find clang)
+        libclang_dir="$(dirname "$clang_bin")/../lib"
+        "$clang_bin" --version
+        test -f "$libclang_dir/libclang.dylib"
+        echo "LIBCLANG_PATH=$libclang_dir" >> "$GITHUB_ENV"
         # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
         if command -v pkg-config &>/dev/null; then
             echo "pkg-config is already installed"
