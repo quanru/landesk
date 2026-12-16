@@ -1,6 +1,12 @@
 ---
 name: LanDesk windows
 'on':
+  workflow_dispatch:
+    inputs:
+      preview-run:
+        description: Rebuild Windows using the source and bridge from this main preview run
+        required: true
+        type: string
   workflow_call:
     inputs:
       verify-app-mode:
@@ -8,6 +14,7 @@ name: LanDesk windows
         default: false
 permissions:
   contents: read
+  actions: read
 env:
   RUST_VERSION: '1.82'
   MAC_RUST_VERSION: '1.82'
@@ -34,19 +41,41 @@ jobs:
           vcpkg-triplet: x64-windows-static
           build-args: "--vram"
     steps:
+    - name: Resolve preview source
+      id: preview
+      if: inputs.preview-run
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PREVIEW_RUN: ${{ inputs.preview-run }}
+      run: |
+        if ($env:PREVIEW_RUN -notmatch '^\d+$') { throw "Invalid run ID" }
+        $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:PREVIEW_RUN" | ConvertFrom-Json
+        if ($run.path -ne '.github/workflows/landesk-preview.yml' -or $run.head_branch -ne 'main' -or $run.event -ne 'workflow_dispatch' -or $run.head_sha -notmatch '^[0-9a-f]{40}$') { throw "Expected a main preview" }
+        "sha=$($run.head_sha)" >> $env:GITHUB_OUTPUT
+        Write-Host "Building Windows from $($run.head_sha)"
     - name: Checkout source code
       uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
       with:
+        ref: ${{ steps.preview.outputs.sha || github.sha }}
         submodules: recursive
     - name: Restore bridge files
       uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
       with:
         name: landesk-bridge
+        run-id: ${{ inputs.preview-run || github.run_id }}
+        github-token: ${{ github.token }}
         path: "./"
     - name: Install LLVM and Clang
       uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0
       with:
         version: "${{ env.LLVM_VERSION }}"
+    - name: Provide unzip for the Flutter installer
+      shell: bash
+      run: |
+        if ! command -v unzip; then
+          choco install unzip -y --no-progress
+        fi
+        command -v unzip
     - name: Install flutter
       id: flutter
       uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225
@@ -54,6 +83,10 @@ jobs:
         channel: stable
         flutter-version: "${{ env.FLUTTER_VERSION }}"
         architecture: x64
+    - name: Verify Flutter installation before compiling dependencies
+      run: |
+        & "$env:FLUTTER_ROOT\bin\flutter.bat" --version
+        if ($LASTEXITCODE -ne 0) { throw "Incomplete Flutter SDK" }
     - name: Force arm64 Dart SDK + engine
       if: "${{ matrix.job.arch == 'aarch64' }}"
       run: |
@@ -167,7 +200,7 @@ jobs:
             $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
             $bitmap.Save("$PWD/windows-desktop.png")
           } finally { $graphics.Dispose(); $bitmap.Dispose() }
-          @{ source = '${{ github.sha }}'; environment = 'windows-2022 CI VM'; window = $app.MainWindowTitle; sha256 = (Get-FileHash $exe -Algorithm SHA256).Hash; version = (Get-Item $exe).VersionInfo.FileVersion } | ConvertTo-Json | Set-Content windows-candidate.json
+          @{ source = (git rev-parse HEAD); environment = 'windows-2022 CI VM'; window = $app.MainWindowTitle; sha256 = (Get-FileHash $exe -Algorithm SHA256).Hash; version = (Get-Item $exe).VersionInfo.FileVersion } | ConvertTo-Json | Set-Content windows-candidate.json
         } finally { if (-not $app.HasExited) { Stop-Process -Id $app.Id } }
     - name: Upload Windows verification evidence
       if: always() && inputs.verify-app-mode
