@@ -1,9 +1,21 @@
 ---
 name: LanDesk macos
 'on':
+  workflow_dispatch:
+    inputs:
+      preview-run:
+        description: Restore source and bridge from this main preview run
+        required: true
+        type: string
+      arch:
+        description: Rebuild one missing architecture
+        type: choice
+        required: true
+        options: [aarch64, x86_64]
   workflow_call:
 permissions:
   contents: read
+  actions: read
 env:
   RUST_VERSION: '1.82'
   MAC_RUST_VERSION: '1.82'
@@ -17,30 +29,33 @@ env:
   CARGO_BUILD_JOBS: '2'
 jobs:
   macos:
-    name: "${{ matrix.job.target }}"
-    runs-on: "${{ matrix.job.os }}"
+    name: "${{ matrix.arch }}-apple-darwin"
+    runs-on: ${{ matrix.arch == 'x86_64' && 'macos-15-intel' || (inputs.preview-run && 'macos-26' || 'macos-15') }}
     strategy:
       fail-fast: false
       matrix:
-        job:
-        - target: x86_64-apple-darwin
-          os: macos-15-intel
-          extra-build-args: ''
-          arch: x86_64
-          vcpkg-triplet: x64-osx
-        - target: aarch64-apple-darwin
-          os: macos-15
-          extra-build-args: "--screencapturekit"
-          arch: aarch64
-          vcpkg-triplet: arm64-osx
+        arch: ${{ fromJSON(inputs.arch == 'aarch64' && '["aarch64"]' || inputs.arch == 'x86_64' && '["x86_64"]' || '["aarch64","x86_64"]') }}
     steps:
+    - name: Resolve preview source
+      id: preview
+      if: inputs.preview-run
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PREVIEW_RUN: ${{ inputs.preview-run }}
+      run: |
+        [[ "$PREVIEW_RUN" =~ ^[0-9]+$ ]]
+        sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIEW_RUN" --jq 'select(.path == ".github/workflows/landesk-preview.yml" and .head_branch == "main" and .event == "workflow_dispatch") | .head_sha')
+        [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+        echo "sha=$sha" >> "$GITHUB_OUTPUT"
+        echo "Building macOS from $sha"
     - name: Checkout source code
       uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
       with:
+        ref: ${{ steps.preview.outputs.sha || github.sha }}
         submodules: recursive
     - name: Install build runtime
       run: |
-        brew install llvm create-dmg
+        brew install llvm
         # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
         if command -v pkg-config &>/dev/null; then
             echo "pkg-config is already installed"
@@ -66,15 +81,17 @@ jobs:
       uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
       with:
         toolchain: "${{ env.MAC_RUST_VERSION }}"
-        targets: "${{ matrix.job.target }}"
+        targets: "${{ matrix.arch }}-apple-darwin"
         components: rustfmt
     - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32
       with:
-        prefix-key: "${{ matrix.job.os }}"
+        prefix-key: "${{ runner.arch }}"
     - name: Restore bridge files
       uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
       with:
         name: landesk-bridge
+        run-id: ${{ inputs.preview-run || github.run_id }}
+        github-token: ${{ github.token }}
         path: "./"
     - name: Setup vcpkg with Github Actions binary cache
       uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
@@ -95,7 +112,7 @@ jobs:
           done
           exit 1
         fi
-        head -n 100 "${VCPKG_ROOT}/buildtrees/ffmpeg/build-${{ matrix.job.vcpkg-triplet }}-rel-out.log" || true
+        head -n 100 "${VCPKG_ROOT}/buildtrees/ffmpeg/build-${{ matrix.arch == 'aarch64' && 'arm64-osx' || 'x64-osx' }}-rel-out.log" || true
     - name: Show version information (Rust, cargo, Clang)
       shell: bash
       run: |
@@ -114,13 +131,13 @@ jobs:
         FLUTTER_XCODE_ARCHS="$(uname -m)" FLUTTER_XCODE_ONLY_ACTIVE_ARCH=YES FLUTTER_XCODE_CODE_SIGNING_ALLOWED=NO flutter build macos --release
         cd ..
         cp target/release/service flutter/build/macos/Build/Products/Release/LanDesk.app/Contents/MacOS/
-        arch="${{ matrix.job.arch }}"
+        arch="${{ matrix.arch }}"
         arch=${arch/x86_64/amd64}
         GOARCH=${arch/aarch64/arm64} bash tools/desktop-update/build.sh flutter/build/macos/Build/Products/Release/LanDesk.app/Contents/MacOS
-        ditto -c -k --sequesterRsrc --keepParent flutter/build/macos/Build/Products/Release/LanDesk.app landesk-1.5.1-macos-${{ matrix.job.arch }}-unsigned.zip
+        ditto -c -k --sequesterRsrc --keepParent flutter/build/macos/Build/Products/Release/LanDesk.app landesk-1.5.1-macos-${{ matrix.arch }}-unsigned.zip
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
-        name: landesk-macos-${{ matrix.job.arch }}-unsigned
+        name: landesk-macos-${{ matrix.arch }}-unsigned
         path: landesk-*.zip
         if-no-files-found: error
     timeout-minutes: 120

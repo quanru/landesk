@@ -9,6 +9,7 @@ on:
         default: false
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: landesk-preview-${{ github.ref }}
   cancel-in-progress: false
