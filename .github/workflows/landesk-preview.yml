@@ -2,6 +2,11 @@ name: LanDesk native preview
 run-name: LanDesk native preview from ${{ github.sha }}
 on:
   workflow_dispatch:
+    inputs:
+      desktop-only:
+        description: Build only Windows, macOS and Linux
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -11,6 +16,7 @@ jobs:
   bridge:
     uses: ./.github/workflows/landesk-bridge.yml
   android:
+    if: ${{ !inputs.desktop-only }}
     needs: bridge
     uses: ./.github/workflows/landesk-android.yml
     secrets: inherit

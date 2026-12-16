@@ -120,7 +120,10 @@ jobs:
         }}/lib" >> "$GITHUB_ENV"
     - name: Build landesk
       run: |
-        # Windows: build RustDesk
+        # build.py launches Flutter via cmd.exe, which needs the SDK early in PATH.
+        $env:PATH = "$env:FLUTTER_ROOT\bin;$env:PATH"
+        cmd /d /c "flutter --version"
+        if ($LASTEXITCODE -ne 0) { throw "Flutter unavailable to build.py" }
         # --hwcodec is shared by all Windows targets; per-target extras (e.g. --vram) come from the matrix
         python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec ${{ matrix.job.build-args }}
         mv ./flutter/build/windows/${{ matrix.job.flutter-arch }}/runner/Release ./rustdesk
