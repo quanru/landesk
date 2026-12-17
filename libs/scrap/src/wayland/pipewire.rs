@@ -837,6 +837,7 @@ fn dbus_stage_err(stage: &str, err: &dbus::Error) -> String {
         (_, message) => message.unwrap_or_default().to_owned(),
     };
     let kind = match err.name().unwrap_or_default() {
+        "org.freedesktop.DBus.Error.NoReply" if stage == "create-session" => "no-response",
         "org.freedesktop.DBus.Error.UnknownMethod"
         | "org.freedesktop.DBus.Error.UnknownInterface" => "unsupported",
         _ => "dbus",
@@ -2114,6 +2115,13 @@ fn sort_streams(
 #[cfg(test)]
 mod tests {
     use super::{corrected_origin, drm_format_pix_fmt, pack_rows, WaylandDisplayInfo};
+
+    #[test]
+    fn create_session_no_reply_is_a_timeout() {
+        let err = dbus::Error::new_custom("org.freedesktop.DBus.Error.NoReply", "No reply");
+        assert!(super::dbus_stage_err("create-session", &err)
+            .starts_with("wl-stage:create-session:no-response:"));
+    }
 
     #[test]
     fn a_strided_dmabuf_frame_comes_out_as_packed_rows() {
