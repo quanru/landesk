@@ -3,12 +3,17 @@ part of 'remote_page.dart';
 class KeyHelpTools extends StatefulWidget {
   final bool keyboardIsVisible;
   final bool showGestureHelp;
+  final bool terminalInput;
+  final VoidCallback? toggleTerminalInput;
 
   /// need to show by external request, etc [keyboardIsVisible] or [changeTouchMode]
   bool get requestShow => keyboardIsVisible || showGestureHelp;
 
   KeyHelpTools(
-      {required this.keyboardIsVisible, required this.showGestureHelp});
+      {required this.keyboardIsVisible,
+      required this.showGestureHelp,
+      this.terminalInput = false,
+      this.toggleTerminalInput});
 
   @override
   State<KeyHelpTools> createState() => _KeyHelpToolsState();
@@ -93,6 +98,8 @@ class _KeyHelpToolsState extends State<KeyHelpTools> {
       }, active: inputModel.command),
     ];
     final keys = <Widget>[
+      if (widget.toggleTerminalInput != null)
+        wrap('Terminal', widget.toggleTerminalInput!, active: widget.terminalInput),
       wrap(
           ' Fn ',
           () => setState(
@@ -204,9 +211,8 @@ class _KeyHelpToolsState extends State<KeyHelpTools> {
       }),
     ];
     final space = size.width > 320 ? 4.0 : 2.0;
-    // 500 ms is long enough for this widget to be built!
-    Future.delayed(Duration(milliseconds: 500), () {
-      _updateRect();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _updateRect();
     });
     return Container(
         key: _key,

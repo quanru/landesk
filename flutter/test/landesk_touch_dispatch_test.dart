@@ -78,6 +78,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('slight finger drift keeps a mobile tap on the initial target', (tester) async {
+    final wasMobile = common.isMobile;
+    common.isMobile = true;
+    addTearDown(() => common.isMobile = wasMobile);
+    final ffi = _FFI();
+    await tester.pumpWidget(MaterialApp(home: RawTouchGestureDetectorRegion(
+        ffi: ffi, child: const ColoredBox(color: Colors.black))));
+    final finger = await tester.startGesture(const Offset(250, 180));
+    await finger.moveBy(const Offset(4, 3));
+    await finger.up();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(ffi.cursorModel.position, const Offset(250, 180));
+    expect(ffi.inputModel.events, ['down', 'up']);
+  });
+
   testWidgets('real touch handlers move to the tapped point and click once', (tester) async {
     final ffi = _FFI();
     await tester.pumpWidget(MaterialApp(home: Scaffold(body:

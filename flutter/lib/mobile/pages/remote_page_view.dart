@@ -153,6 +153,18 @@ extension _RemotePageView on _RemotePageState {
           return KeyHelpTools(
               keyboardIsVisible: keyboardVisibilityController.isVisible &&
                   (_showEdit || chatKeyboardRequested),
+              terminalInput: _terminalInput,
+              toggleTerminalInput: _showEdit && !chatKeyboardRequested &&
+                      _shouldGateKeyboardForWayland()
+                  ? () {
+                      _value = waylandKeyboardPadding;
+                      _textController.value = TextEditingValue(
+                        text: _value,
+                        selection: TextSelection.collapsed(offset: _value.length),
+                      );
+                      setState(() => _terminalInput = !_terminalInput);
+                    }
+                  : null,
               showGestureHelp: _showGestureHelp);
         }),
         if (showCursorPaint) CursorPaint(widget.id),

@@ -27,6 +27,7 @@ import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import '../../models/shortcut_model.dart';
 import '../../utils/image.dart';
+import '../wayland_soft_keyboard.dart';
 import '../widgets/dialog.dart';
 import '../widgets/custom_scale_widget.dart';
 
@@ -111,6 +112,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   late final StreamSubscription<bool> keyboardSubscription;
   final FocusNode _mobileFocusNode = FocusNode();
   final FocusNode _physicalFocusNode = FocusNode();
+  bool _terminalInput = false;
   var _showEdit = false; // use soft keyboard
 
   Worker? _waylandKeyboardGateWorker;
@@ -178,6 +180,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     });
     WidgetsBinding.instance.addObserver(this);
 
+    _textController.addListener(_handleWaylandKeyboardEdit);
     inputModel.keyboardInputAllowed = true;
 
     // Wayland sessions may use clipboard-based text input on the controlled side.
@@ -195,6 +198,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   @override
   Future<void> dispose() async {
+    _textController.removeListener(_handleWaylandKeyboardEdit);
     HardwareKeyboard.instance.removeHandler(_handleLocalKeyEvent);
     WidgetsBinding.instance.removeObserver(this);
     // Close the session up-front. `gFFI.close()` below only calls `sessionClose`
@@ -308,6 +312,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         _iosKeyboardWorkaroundTimer?.cancel();
         _iosKeyboardWorkaroundTimer = Timer(Duration(milliseconds: 100), () {
           if (!mounted || gFFI.chatModel.inputNode.hasFocus) return;
+          // iOS can transiently hide the IME during a continuous edit.
+          if (_showEdit && _mobileFocusNode.hasFocus && _shouldGateKeyboardForWayland()) {
+            return;
+          }
           _physicalFocusNode.unfocus();
           _iosKeyboardWorkaroundTimer = Timer(Duration(milliseconds: 50), () {
             if (!mounted || gFFI.chatModel.inputNode.hasFocus) return;
@@ -424,9 +432,28 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     }
   }
 
+  // onChanged misses commits that only clear the composing range.
+  void _handleWaylandKeyboardEdit() {
+    if (!_showEdit ||
+        !_shouldGateKeyboardForWayland() ||
+        !inputModel.keyboardInputAllowed ||
+        !inputModel.keyboardPerm ||
+        inputModel.isViewOnly) {
+      return;
+    }
+    _value = sendWaylandKeyboardEdit(
+      _value,
+      _textController.value,
+      terminalInput: _terminalInput,
+      sendKey: inputChar,
+      sendText: (text) =>
+          bind.sessionInputString(sessionId: sessionId, value: text),
+    );
+  }
+
   // handle mobile virtual keyboard
   void handleSoftKeyboardInput(String newValue) {
-    if (!inputModel.keyboardInputAllowed) {
+    if (_shouldGateKeyboardForWayland() || !inputModel.keyboardInputAllowed) {
       return;
     }
     if (isIOS) {
@@ -474,7 +501,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     inputModel.keyboardInputAllowed = true;
     gFFI.invokeMethod("enable_soft_keyboard", true);
     // destroy first, so that our _value trick can work
-    _value = initText;
+    _value = _shouldGateKeyboardForWayland() ? waylandKeyboardPadding : initText;
     _textController.text = _value;
     setState(() => _showEdit = false);
     _timer?.cancel();

@@ -3,6 +3,9 @@
 #include "bump_mouse.h"
 
 #include <flutter_linux/flutter_linux.h>
+#ifdef GDK_WINDOWING_WAYLAND
+#include <gdk/gdkwayland.h>
+#endif
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
@@ -170,6 +173,14 @@ static void my_application_activate(GApplication* application) {
   fl_dart_project_set_dart_entrypoint_arguments(project, self->dart_entrypoint_arguments);
 
   FlView* view = fl_view_new(project);
+#ifdef GDK_WINDOWING_WAYLAND
+  if (gIsConnectionManager && GDK_IS_WAYLAND_DISPLAY(gtk_widget_get_display(GTK_WIDGET(window)))) {
+    // Flutter can draw during CM startup before the transparent Wayland window has a GL context.
+    g_signal_connect(view, "draw", G_CALLBACK(+[](GtkWidget*, cairo_t*, gpointer parent) -> gboolean {
+      return gtk_widget_get_opacity(GTK_WIDGET(parent)) == 0;
+    }), window);
+  }
+#endif
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
 
   try_set_transparent(window, gtk_window_get_screen(window), view);
