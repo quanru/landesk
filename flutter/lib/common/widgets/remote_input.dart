@@ -163,8 +163,11 @@ class _RawTouchGestureDetectorRegionState
       return;
     }
     if (handleTouch) {
-      final isMoved =
-          await ffi.cursorModel.move(d.localPosition.dx, d.localPosition.dy);
+      // On a scaled desktop, even a small finger drift can miss a narrow target.
+      final point = isMobile && d.kind == PointerDeviceKind.touch && !_touchModePanStarted
+          ? lastTapDownDetails?.localPosition ?? d.localPosition
+          : d.localPosition;
+      final isMoved = await ffi.cursorModel.move(point.dx, point.dy);
       if (isMoved) {
         // If pan already handled 'down', don't send it again.
         if (lastTapDownDetails != null && !_touchModePanStarted) {

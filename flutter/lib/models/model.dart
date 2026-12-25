@@ -39,6 +39,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:vector_math/vector_math.dart' show Vector2;
 
 import '../common.dart';
+import '../common/formatter/id_formatter.dart';
 import '../utils/image.dart' as img;
 import '../common/widgets/dialog.dart';
 import 'input_model.dart';
@@ -1122,13 +1123,19 @@ class FfiModel with ChangeNotifier {
 
   void reconnect(OverlayDialogManager dialogManager, SessionID sessionId,
       bool forceRelay) {
+    // A manual retry replaces the outstanding countdown.
+    if (isMobile) _timer?.cancel();
     // Disable relative mouse mode before reconnecting to ensure cursor is released.
     parent.target?.inputModel.setRelativeMouseMode(false);
     _cancelPendingMonitorRestore();
     bind.sessionReconnect(sessionId: sessionId, forceRelay: forceRelay);
     clearPermissions();
     dialogManager.dismissAll();
+    final target = parent.target?.id ?? '';
     dialogManager.showLoading(translate('Connecting...'),
+        detail: isMobile && target.isNotEmpty
+            ? '${translate('Retry')} · ${formatID(target)}'
+            : null,
         onCancel: closeConnection);
   }
 
@@ -1405,6 +1412,7 @@ class FfiModel with ChangeNotifier {
             () => parent.target?._applyPendingMonitorRestore());
       }
       if (displays.isNotEmpty) {
+        if (isMobile && !isCache) _timer?.cancel();
         _reconnects = 1;
         _offlineReconnectStartTime = null;
         resetRestartReconnectState();
@@ -2495,6 +2503,7 @@ class CursorModel with ChangeNotifier {
   set blockEvents(bool v) => _blockEvents = v;
 
   keyHelpToolsVisibilityChanged(Rect? rect, bool keyboardIsVisible) {
+    final previousHeight = _keyHelpToolsRect?.height;
     _keyHelpToolsRect = rect;
     if (rect == null) {
       _lastIsBlocked = false;
@@ -2511,6 +2520,13 @@ class CursorModel with ChangeNotifier {
         parent.target?.canvasModel.isMobileCanvasChanged = false;
       } else {
         parent.target?.canvasModel.restoreMobileOffsetAfterSoftKeyboard();
+      }
+    }
+    if (isMobile && keyboardIsVisible && _lastKeyboardIsVisible &&
+        rect != null && previousHeight != rect.height) {
+      final canvas = parent.target?.canvasModel;
+      if (canvas != null && !canvas.isMobileCanvasChanged) {
+        canvas.mobileFocusCanvasCursor();
       }
     }
     _lastKeyboardIsVisible = keyboardIsVisible;
