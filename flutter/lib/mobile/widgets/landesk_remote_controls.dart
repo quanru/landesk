@@ -116,19 +116,16 @@ class _LandeskRemoteControlsState extends State<LandeskRemoteControls> {
     if (mounted) setState(() {});
   }
 
-  void overview() async {
+  void overview({bool edit = false}) async {
     final platform = widget.ffi.ffiModel.pi.platform;
     final action = platform == kPeerPlatformMacOS ? macWindowOverview
         : platform == kPeerPlatformWindows ? windowsWindowOverview
         : decodeWindowOverview(await bind.sessionGetFlutterOption(
             sessionId: widget.ffi.sessionId, k: windowOverviewOption));
     if (!mounted) return;
-    if (action == null) {
+    if (action == null || edit) {
       await showDialog<void>(context: context, builder: (_) => WindowOverviewSettings(
-        onSave: (value) async {
-          // Settings widget encodes the selected shortcut itself via its model.
-          await saveOverview(value);
-        },
+        initial: action, onSave: saveOverview,
       ));
       return;
     }
@@ -153,10 +150,13 @@ class _LandeskRemoteControlsState extends State<LandeskRemoteControls> {
     final canOpenControls = ready && !widget.ffi.closed &&
         widget.ffi.inputModel.keyboardPerm && !widget.ffi.inputModel.isViewOnly &&
         !widget.ffi.inputModel.isViewCamera;
+    final requestKeyboard = canOpenControls && !enabled && model.pi.isWayland
+        ? widget.onKeyboard : null;
     final keyboardOpen = widget.keyboardOpen;
     final showKeys = enabled && !keyboardOpen;
     Widget button(IconData icon, String label, VoidCallback? action,
-        {bool selected = false}) => RemoteRailButton(icon: icon,
+        {bool selected = false, VoidCallback? onLongPress}) => RemoteRailButton(icon: icon,
+      onLongPress: onLongPress,
       label: landeskText(context, translate(label)), onPressed: action, selected: selected);
     return RemoteSessionLayout(
       overlayRail: widget.ffi.appMode.selected != null,
@@ -172,12 +172,15 @@ class _LandeskRemoteControlsState extends State<LandeskRemoteControls> {
           button(Icons.keyboard_outlined, 'Keyboard', canOpenControls ? widget.onKeyboard : null),
           button(Icons.keyboard_alt_outlined, 'Virtual keys', enabled ? () {
             keys.currentState?.setVisible(!keysVisible);
-          } : null, selected: keysVisible),
+          } : requestKeyboard, selected: keysVisible),
           button(Icons.edit_outlined, 'Edit layout', enabled ? () {
             setState(() => expanded = false);
             keys.currentState?.editLayout();
-          } : null),
-          button(Icons.window_outlined, 'All windows', enabled ? overview : null),
+          } : requestKeyboard),
+          button(Icons.window_outlined, 'All windows',
+              enabled ? overview : requestKeyboard,
+              onLongPress: canOpenControls && model.pi.platform == kPeerPlatformLinux
+                  ? () => overview(edit: true) : null),
           if (widget.ffi.appMode.supported) ...[
             button(Icons.apps, 'Apps', canOpenControls ? apps : null),
             if (widget.ffi.appMode.selected != null)
@@ -185,7 +188,7 @@ class _LandeskRemoteControlsState extends State<LandeskRemoteControls> {
           ],
           if (bind.mainGetBuildinOption(key: kOptionHideToolbarKeyboardSettings) != 'Y')
             button(model.touchMode ? Icons.touch_app : Icons.mouse_outlined,
-            model.touchMode ? 'Touch mode' : 'Mouse mode', enabled ? () async {
+            model.touchMode ? 'Touch mode' : 'Mouse mode', canOpenControls ? () async {
               model.toggleTouchMode();
               setState(() {});
               await bind.mainSetLocalOption(key: kOptionTouchMode,

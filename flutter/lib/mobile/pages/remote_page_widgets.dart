@@ -83,6 +83,9 @@ class _KeyHelpToolsState extends State<KeyHelpTools> {
     final isMac = pi.platform == kPeerPlatformMacOS;
     final isWin = pi.platform == kPeerPlatformWindows;
     final isLinux = pi.platform == kPeerPlatformLinux;
+    final superShortcuts =
+        isLinux && pi.platformAdditions['landesk_super_shortcuts'] == true;
+    final primary = isMac ? 'Cmd' : superShortcuts ? 'Super' : 'Ctrl';
     final modifiers = <Widget>[
       wrap('Ctrl ', () {
         setState(() => inputModel.ctrl = !inputModel.ctrl);
@@ -93,7 +96,7 @@ class _KeyHelpToolsState extends State<KeyHelpTools> {
       wrap('Shift', () {
         setState(() => inputModel.shift = !inputModel.shift);
       }, active: inputModel.shift),
-      wrap(isMac ? ' Cmd ' : ' Win ', () {
+      wrap(isMac ? ' Cmd ' : superShortcuts ? ' Super ' : ' Win ', () {
         setState(() => inputModel.command = !inputModel.command);
       }, active: inputModel.command),
     ];
@@ -200,14 +203,14 @@ class _KeyHelpToolsState extends State<KeyHelpTools> {
       wrap('', () {
         inputModel.inputKey('VK_RIGHT');
       }, icon: Icons.keyboard_arrow_right),
-      wrap(isMac ? 'Cmd+C' : 'Ctrl+C', () {
-        sendPrompt(isMac, 'VK_C');
+      wrap('$primary+C', () {
+        sendPrompt(isMac || superShortcuts, 'VK_C');
       }),
-      wrap(isMac ? 'Cmd+V' : 'Ctrl+V', () {
-        sendPrompt(isMac, 'VK_V');
+      wrap('$primary+V', () {
+        sendPrompt(isMac || superShortcuts, 'VK_V');
       }),
-      wrap(isMac ? 'Cmd+S' : 'Ctrl+S', () {
-        sendPrompt(isMac, 'VK_S');
+      wrap('$primary+S', () {
+        sendPrompt(isMac || superShortcuts, 'VK_S');
       }),
     ];
     final space = size.width > 320 ? 4.0 : 2.0;

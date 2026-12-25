@@ -170,12 +170,14 @@ class RemoteRailButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.selected = false,
+    this.onLongPress,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
   final bool selected;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -195,6 +197,7 @@ class RemoteRailButton extends StatelessWidget {
             ),
           ),
           onPressed: onPressed,
+          onLongPress: onLongPress,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

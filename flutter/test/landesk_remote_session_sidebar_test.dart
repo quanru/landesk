@@ -3,6 +3,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_hbb/mobile/widgets/remote_session_sidebar.dart';
 
 void main() {
+  testWidgets('holding overview edits the binding without sending it', (tester) async {
+    final events = <String>[];
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RemoteRailButton(
+      icon: Icons.window_outlined, label: 'All windows',
+      onPressed: () => events.add('send'),
+      onLongPress: () => events.add('edit'),
+    ))));
+    await tester.longPress(find.text('All windows'));
+    await tester.tap(find.text('All windows'));
+    expect(events, ['edit', 'send']);
+  });
+
   Widget rail() => RemoteActionRail(
     collapseLabel: 'Hide',
     onCollapse: () {},
