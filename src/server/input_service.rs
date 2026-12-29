@@ -2761,6 +2761,21 @@ mod mac_click_tests {
         assert_eq!(mac_click_position(item, 7, 101, true), None);
         assert_eq!(mac_click_position(item, 7, 200, false), None);
     }
+
+    #[test]
+    fn mac_click_position_expires_after_16_ms() {
+        let last = Input {
+            conn: 7,
+            time: 100,
+            x: 214,
+            y: 281,
+        };
+        assert_eq!(
+            mac_click_position(last, 7, last.time + 16, false),
+            Some((214, 281))
+        );
+        assert_eq!(mac_click_position(last, 7, last.time + 17, false), None);
+    }
 }
 
 #[cfg(test)]
